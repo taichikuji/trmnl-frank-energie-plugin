@@ -5,7 +5,7 @@
 
   {% if primary_data.size > 0 %}
     <div class="w--full grid grid--cols-4 portrait:grid--cols-2 gap--small">
-      {% capture current_caption %}Now · {{ p_current_from_local | date: '%H:%M' }}–{{ p_current_till_local | date: '%H:%M' }}{% endcapture %}
+      {% capture current_caption %}{{ p_current_prefix }} · {{ p_current_from_local | date: '%H:%M' }}–{{ p_current_till_local | date: '%H:%M' }}{% endcapture %}
       {% render 'price_card', value: p_current_total, caption: current_caption, class: 'inverse' %}
       {% render 'price_card', value: p_average_total, caption: 'Daily average' %}
       {% capture low_caption %}Lowest · {{ p_lowest_from_local | date: '%H:%M' }}{% endcapture %}
@@ -16,7 +16,7 @@
     {% render 'energy_chart', id: 'frank-chart-full', series: primary_data, primary_label: primary_label, utc_offset: utc_offset, chart_timezone: chart_timezone, now_epoch: now_epoch, local_now_epoch: local_now_epoch %}
     {% if secondary_data.size > 0 %}
       <div class="w--full flex flex--row flex--between flex--center-y gap--xsmall outline p--2 lg:p--3">
-        <span class="label lg:label--large">{{ secondary_label }} now</span>
+        <span class="label lg:label--large">{{ secondary_label }} {{ s_current_prefix | downcase }}</span>
         <span class="value value--tnums value--xsmall lg:value--small text--bold">€{{ s_current_total | round: 3 }}</span>
         <span class="label label--small lg:label--base">{{ secondary_unit }} · avg €{{ s_average_total | round: 3 }}</span>
       </div>

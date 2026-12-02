@@ -1,4 +1,4 @@
-{% assign resource_type = trmnl.plugin_settings.custom_fields_values.resource_type | default: 'Electricity' | downcase %}
+{% assign resource_type = trmnl.plugin_settings.custom_fields_values.resource_type | default: 'electricity' %}
 {% assign market_prices = data.marketPrices %}
 {% if resource_type == 'gas' %}
   {% assign primary_data = market_prices.gasPrices %}
@@ -16,7 +16,7 @@
   {% assign secondary_unit = '€/m³' %}
 {% endif %}
 
-{% assign now_epoch = 'now' | date: '%s' | plus: 0 %}
+{% assign now_epoch = trmnl.system.timestamp_utc | default: 'now' | date: '%s' | plus: 0 %}
 {% assign utc_offset = trmnl.user.utc_offset | default: 0 | plus: 0 %}
 {% assign chart_timezone = trmnl.user.time_zone_iana | default: '' %}
 {% assign local_now_epoch = now_epoch | plus: utc_offset %}
@@ -49,15 +49,19 @@
     {% assign p_current_from = from_epoch %}
     {% assign p_current_till = till_epoch %}
     {% assign p_current_found = true %}
-  {% elsif forloop.first and p_current_found == false %}
-    {% assign p_current_total = total %}
-    {% assign p_current_from = from_epoch %}
-    {% assign p_current_till = till_epoch %}
+  {% elsif p_current_found == false %}
+    {% comment %}No live slot: keep the first upcoming slot, otherwise the last elapsed one.{% endcomment %}
+    {% if forloop.first or now_epoch >= till_epoch %}
+      {% assign p_current_total = total %}
+      {% assign p_current_from = from_epoch %}
+      {% assign p_current_till = till_epoch %}
+    {% endif %}
   {% endif %}
 {% endfor %}
 {% if primary_data.size > 0 %}{% assign p_average_total = p_sum | divided_by: primary_data.size %}{% else %}{% assign p_average_total = 0 %}{% endif %}
 {% assign p_delta = p_current_total | minus: p_average_total %}
-{% if p_average_total != 0 %}{% assign p_delta_percent = p_delta | times: 100 | divided_by: p_average_total | round %}{% else %}{% assign p_delta_percent = 0 %}{% endif %}
+{% assign p_average_abs = p_average_total | abs %}
+{% if p_average_abs != 0 %}{% assign p_delta_percent = p_delta | times: 100 | divided_by: p_average_abs | round %}{% else %}{% assign p_delta_percent = 0 %}{% endif %}
 {% assign p_delta_abs = p_delta_percent | abs %}
 {% if p_delta_percent < 0 %}
   {% assign p_trend = '↓ ' | append: p_delta_abs | append: '% below average' %}
@@ -66,6 +70,13 @@
 {% else %}
   {% assign p_trend = 'At today’s average' %}
 {% endif %}
+{% if p_current_found %}
+  {% assign p_current_prefix = 'Now' %}
+{% elsif now_epoch < p_current_from %}
+  {% assign p_current_prefix = 'Next' %}
+{% else %}
+  {% assign p_current_prefix = 'Latest' %}
+{% endif %}
 {% assign p_current_from_local = p_current_from | plus: utc_offset %}
 {% assign p_current_till_local = p_current_till | plus: utc_offset %}
 {% assign p_lowest_from_local = p_lowest_from | plus: utc_offset %}
@@ -73,6 +84,7 @@
 
 {% assign s_sum = 0 %}
 {% assign s_current_total = 0 %}
+{% assign s_current_from = 0 %}
 {% assign s_current_found = false %}
 {% for item in secondary_data %}
   {% assign total = item.marketPrice | plus: item.marketPriceTax | plus: item.sourcingMarkupPrice | plus: item.energyTaxPrice %}
@@ -81,12 +93,23 @@
   {% assign s_sum = s_sum | plus: total %}
   {% if now_epoch >= from_epoch and now_epoch < till_epoch %}
     {% assign s_current_total = total %}
+    {% assign s_current_from = from_epoch %}
     {% assign s_current_found = true %}
-  {% elsif forloop.first and s_current_found == false %}
-    {% assign s_current_total = total %}
+  {% elsif s_current_found == false %}
+    {% if forloop.first or now_epoch >= till_epoch %}
+      {% assign s_current_total = total %}
+      {% assign s_current_from = from_epoch %}
+    {% endif %}
   {% endif %}
 {% endfor %}
 {% if secondary_data.size > 0 %}{% assign s_average_total = s_sum | divided_by: secondary_data.size %}{% else %}{% assign s_average_total = 0 %}{% endif %}
+{% if s_current_found %}
+  {% assign s_current_prefix = 'Now' %}
+{% elsif now_epoch < s_current_from %}
+  {% assign s_current_prefix = 'Next' %}
+{% else %}
+  {% assign s_current_prefix = 'Latest' %}
+{% endif %}
 
 {% template head_assets %}
   <script src="https://trmnl.com/js/highcharts/12.3.0/highcharts.js"></script>
@@ -130,10 +153,11 @@
         {% for item in series %}
           {% assign total = item.marketPrice | plus: item.marketPriceTax | plus: item.sourcingMarkupPrice | plus: item.energyTaxPrice %}
           {% assign from_utc_epoch = item.from | date: '%s' | plus: 0 %}
-          {% assign from_epoch = from_utc_epoch %}
-          {% if chart_timezone == blank %}{% assign from_epoch = from_utc_epoch | plus: utc_offset %}{% endif %}
-          {% assign till_epoch = item.till | date: '%s' | plus: 0 %}
-          { x: {{ from_epoch | times: 1000 }}, y: {{ total | round: 5 }}, current: {% if now_epoch >= from_utc_epoch and now_epoch < till_epoch %}true{% else %}false{% endif %} }{% unless forloop.last %},{% endunless %}
+          {% assign till_utc_epoch = item.till | date: '%s' | plus: 0 %}
+          {% comment %}A column is drawn centred on its x, so anchor it to the slot midpoint.{% endcomment %}
+          {% assign mid_epoch = from_utc_epoch | plus: till_utc_epoch | divided_by: 2 %}
+          {% if chart_timezone == blank %}{% assign mid_epoch = mid_epoch | plus: utc_offset %}{% endif %}
+          { x: {{ mid_epoch | times: 1000 }}, y: {{ total | round: 5 }}, current: {% if now_epoch >= from_utc_epoch and now_epoch < till_utc_epoch %}true{% else %}false{% endif %} }{% unless forloop.last %},{% endunless %}
         {% endfor %}
       ];
       function ready(callback) {

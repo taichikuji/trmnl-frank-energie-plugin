@@ -1,0 +1,39 @@
+RSpec.describe "Frank Energie prices" do
+  layout_names = %w[full half_horizontal half_vertical quadrant]
+  now = "2026-12-02T18:30:00Z"
+  schedule = ->(from, till, price) do
+    {from: "2026-12-#{from}:00.000Z", till: "2026-12-#{till}:00.000Z", marketPrice: price,
+      marketPriceTax: 0, sourcingMarkupPrice: 0, energyTaxPrice: 0}
+  end
+  zero = schedule.call("02T18:00", "02T19:00", 0)
+  negative = schedule.call("02T18:00", "02T19:00", -0.15)
+  yesterday = schedule.call("01T18:00", "01T19:00", 7)
+  malformed = zero.merge(marketPriceTax: nil)
+  reversed = schedule.call("02T19:00", "02T18:00", 8)
+
+  {
+    "actual zero" => [[zero], "€0"],
+    "negative price" => [[negative], "€-0.15"],
+    "stale day" => [[yesterday], "Price data unavailable"],
+    "incomplete price" => [[malformed], "Price data unavailable"],
+    "invalid interval" => [[reversed], "Price data unavailable"],
+    "mixed response" => [[yesterday, malformed, reversed, zero], "€0"]
+  }.each do |scenario, (prices, expected)|
+    layout_names.each do |view|
+      it "handles #{scenario} in #{view}" do
+        data = {data: {marketPrices: {electricityPrices: prices, gasPrices: []}}}
+        screen = trmnl.render(view: view, now: now, data: data, variables: {
+          trmnl: {user: {time_zone_iana: "Europe/Amsterdam", utc_offset: 3600}}
+        })
+        expect(screen).to have_text(expected)
+        expect(screen).to have_no_text("€7")
+        expect(screen).to have_no_text("€8")
+        if expected == "Price data unavailable"
+          expect(screen).to have_no_text("€0")
+        else
+          expect(screen).to have_text("Now")
+        end
+      end
+    end
+  end
+end

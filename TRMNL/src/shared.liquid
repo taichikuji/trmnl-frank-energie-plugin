@@ -1,3 +1,54 @@
+{%- template valid_price_slots -%}
+  {%- assign price_fields = 'marketPrice,marketPriceTax,sourcingMarkupPrice,energyTaxPrice' | split: ',' -%}
+  {%- assign day_rows = '' -%}
+  {%- assign fresh = false -%}
+  {%- assign first_hour_end = day_start | plus: 3600 -%}
+  {%- assign feed_rows = '' -%}
+  {%- assign contiguous = true -%}
+  {%- assign first_from = nil -%}
+  {%- assign previous_till = nil -%}
+  {%- for item in slots -%}
+    {%- assign from_text = item.from | date: '%s' | append: '' -%}
+    {%- assign till_text = item.till | date: '%s' | append: '' -%}
+    {%- assign from = from_text | plus: 0 -%}
+    {%- assign till = till_text | plus: 0 -%}
+    {%- assign from_epoch = from | append: '' -%}
+    {%- assign till_epoch = till | append: '' -%}
+    {%- if from_epoch != from_text or till_epoch != till_text or from <= 0 or till <= from -%}
+      {%- continue -%}
+    {%- endif -%}
+
+    {%- assign total = 0.0 -%}
+    {%- assign complete = true -%}
+    {%- for field in price_fields -%}
+      {%- assign value = item[field] -%}
+      {%- assign first = value | json | slice: 0, 1 -%}
+      {%- unless first != empty and '-0123456789' contains first -%}
+        {%- assign complete = false -%}
+        {%- break -%}
+      {%- endunless -%}
+      {%- assign total = total | plus: value -%}
+    {%- endfor -%}
+    {%- unless complete -%}{%- continue -%}{%- endunless -%}
+
+    {%- capture row -%},{"from":{{ from }},"till":{{ till }},"total":{{ total | json }}}{%- endcapture -%}
+    {%- if first_from == nil -%}{%- assign first_from = from -%}{%- endif -%}
+    {%- if previous_till != nil and from != previous_till -%}{%- assign contiguous = false -%}{%- endif -%}
+    {%- assign previous_till = till -%}
+    {%- assign feed_rows = feed_rows | append: row -%}
+    {%- if from < day_end and till > day_start -%}
+      {%- assign day_rows = day_rows | append: row -%}
+      {%- comment -%}A fixed current offset can put local midnight an hour early on a DST transition. A feed with only an elapsed overlap at that edge is not evidence of fresh prices.{%- endcomment -%}
+      {%- if till > first_hour_end or till > now_epoch -%}{%- assign fresh = true -%}{%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- comment -%}The request is for one Dutch market day. Keep a continuous feed intact if it overlaps today: the Dutch day can be 23/25 hours or span local dates.{%- endcomment -%}
+  {%- assign feed_span = previous_till | minus: first_from -%}
+  {%- if fresh == false -%}{%- assign day_rows = '' -%}
+  {%- elsif contiguous and feed_span <= 90000 -%}{%- assign day_rows = feed_rows -%}{%- endif -%}
+  [{{- day_rows | remove_first: ',' -}}]
+{%- endtemplate -%}
+
 {% assign resource_type = trmnl.plugin_settings.custom_fields_values.resource_type | default: 'electricity' %}
 {% assign market_prices = data.marketPrices %}
 {% if resource_type == 'gas' %}
@@ -22,6 +73,12 @@
 {% assign local_now_epoch = now_epoch | plus: utc_offset %}
 {% assign local_time = local_now_epoch | date: '%H:%M' %}
 {% assign local_day = local_now_epoch | date: '%a %d %b' %}
+{% assign day_start = local_now_epoch | divided_by: 86400 | floor | times: 86400 | minus: utc_offset %}
+{% assign day_end = day_start | plus: 86400 %}
+{% capture primary_slots %}{% render 'valid_price_slots', slots: primary_data, day_start: day_start, day_end: day_end, now_epoch: now_epoch %}{% endcapture %}
+{% capture secondary_slots %}{% render 'valid_price_slots', slots: secondary_data, day_start: day_start, day_end: day_end, now_epoch: now_epoch %}{% endcapture %}
+{% assign primary_data = primary_slots | parse_json | sort: 'from' %}
+{% assign secondary_data = secondary_slots | parse_json | sort: 'from' %}
 {% assign p_sum = 0 %}
 {% assign p_current_total = 0 %}
 {% assign p_current_from = 0 %}
@@ -32,9 +89,9 @@
 {% assign p_highest_from = 0 %}
 {% assign p_current_found = false %}
 {% for item in primary_data %}
-  {% assign total = item.marketPrice | plus: item.marketPriceTax | plus: item.sourcingMarkupPrice | plus: item.energyTaxPrice %}
-  {% assign from_epoch = item.from | date: '%s' | plus: 0 %}
-  {% assign till_epoch = item.till | date: '%s' | plus: 0 %}
+  {% assign total = item.total %}
+  {% assign from_epoch = item.from %}
+  {% assign till_epoch = item.till %}
   {% assign p_sum = p_sum | plus: total %}
   {% if forloop.first or total < p_lowest_total %}
     {% assign p_lowest_total = total %}
@@ -49,9 +106,9 @@
     {% assign p_current_from = from_epoch %}
     {% assign p_current_till = till_epoch %}
     {% assign p_current_found = true %}
-  {% elsif p_current_found == false %}
-    {% comment %}No live slot: keep the first upcoming slot, otherwise the last elapsed one.{% endcomment %}
-    {% if forloop.first or now_epoch >= till_epoch %}
+  {% elsif p_current_found == false and from_epoch < day_end and till_epoch > day_start %}
+    {% comment %}No live slot: prefer the last elapsed slot, or the first upcoming one before the day has any elapsed prices.{% endcomment %}
+    {% if p_current_from == 0 or now_epoch >= till_epoch %}
       {% assign p_current_total = total %}
       {% assign p_current_from = from_epoch %}
       {% assign p_current_till = till_epoch %}
@@ -87,16 +144,16 @@
 {% assign s_current_from = 0 %}
 {% assign s_current_found = false %}
 {% for item in secondary_data %}
-  {% assign total = item.marketPrice | plus: item.marketPriceTax | plus: item.sourcingMarkupPrice | plus: item.energyTaxPrice %}
-  {% assign from_epoch = item.from | date: '%s' | plus: 0 %}
-  {% assign till_epoch = item.till | date: '%s' | plus: 0 %}
+  {% assign total = item.total %}
+  {% assign from_epoch = item.from %}
+  {% assign till_epoch = item.till %}
   {% assign s_sum = s_sum | plus: total %}
   {% if now_epoch >= from_epoch and now_epoch < till_epoch %}
     {% assign s_current_total = total %}
     {% assign s_current_from = from_epoch %}
     {% assign s_current_found = true %}
-  {% elsif s_current_found == false %}
-    {% if forloop.first or now_epoch >= till_epoch %}
+  {% elsif s_current_found == false and from_epoch < day_end and till_epoch > day_start %}
+    {% if s_current_from == 0 or now_epoch >= till_epoch %}
       {% assign s_current_total = total %}
       {% assign s_current_from = from_epoch %}
     {% endif %}
@@ -151,9 +208,9 @@
     (function () {
       var raw = [
         {% for item in series %}
-          {% assign total = item.marketPrice | plus: item.marketPriceTax | plus: item.sourcingMarkupPrice | plus: item.energyTaxPrice %}
-          {% assign from_utc_epoch = item.from | date: '%s' | plus: 0 %}
-          {% assign till_utc_epoch = item.till | date: '%s' | plus: 0 %}
+          {% assign total = item.total %}
+          {% assign from_utc_epoch = item.from %}
+          {% assign till_utc_epoch = item.till %}
           {% comment %}A column is drawn centred on its x, so anchor it to the slot midpoint.{% endcomment %}
           {% assign mid_epoch = from_utc_epoch | plus: till_utc_epoch | divided_by: 2 %}
           {% if chart_timezone == blank %}{% assign mid_epoch = mid_epoch | plus: utc_offset %}{% endif %}

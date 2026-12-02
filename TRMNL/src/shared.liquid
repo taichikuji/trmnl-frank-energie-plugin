@@ -1,8 +1,7 @@
 {%- template valid_price_slots -%}
   {%- assign price_fields = 'marketPrice,marketPriceTax,sourcingMarkupPrice,energyTaxPrice' | split: ',' -%}
   {%- assign day_rows = '' -%}
-  {%- assign fresh = false -%}
-  {%- assign first_hour_end = day_start | plus: 3600 -%}
+  {%- assign has_current = false -%}
   {%- assign feed_rows = '' -%}
   {%- assign contiguous = true -%}
   {%- assign first_from = nil -%}
@@ -35,16 +34,15 @@
     {%- if first_from == nil -%}{%- assign first_from = from -%}{%- endif -%}
     {%- if previous_till != nil and from != previous_till -%}{%- assign contiguous = false -%}{%- endif -%}
     {%- assign previous_till = till -%}
-    {%- assign feed_rows = feed_rows | append: row -%}
+  {%- assign feed_rows = feed_rows | append: row -%}
+    {%- if from <= now_epoch and till > now_epoch -%}{%- assign has_current = true -%}{%- endif -%}
     {%- if from < day_end and till > day_start -%}
       {%- assign day_rows = day_rows | append: row -%}
-      {%- comment -%}A fixed current offset can put local midnight an hour early on a DST transition. A feed with only an elapsed overlap at that edge is not evidence of fresh prices.{%- endcomment -%}
-      {%- if till > first_hour_end or till > now_epoch -%}{%- assign fresh = true -%}{%- endif -%}
     {%- endif -%}
   {%- endfor -%}
   {%- comment -%}The request is for one Dutch market day. Keep a continuous feed intact if it overlaps today: the Dutch day can be 23/25 hours or span local dates.{%- endcomment -%}
   {%- assign feed_span = previous_till | minus: first_from -%}
-  {%- if fresh == false -%}{%- assign day_rows = '' -%}
+  {%- if has_current == false -%}{%- assign day_rows = '' -%}
   {%- elsif contiguous and feed_span <= 90000 -%}{%- assign day_rows = feed_rows -%}{%- endif -%}
   [{{- day_rows | remove_first: ',' -}}]
 {%- endtemplate -%}
@@ -87,7 +85,6 @@
 {% assign p_lowest_from = 0 %}
 {% assign p_highest_total = 0 %}
 {% assign p_highest_from = 0 %}
-{% assign p_current_found = false %}
 {% for item in primary_data %}
   {% assign total = item.total %}
   {% assign from_epoch = item.from %}
@@ -105,14 +102,6 @@
     {% assign p_current_total = total %}
     {% assign p_current_from = from_epoch %}
     {% assign p_current_till = till_epoch %}
-    {% assign p_current_found = true %}
-  {% elsif p_current_found == false and from_epoch < day_end and till_epoch > day_start %}
-    {% comment %}No live slot: prefer the last elapsed slot, or the first upcoming one before the day has any elapsed prices.{% endcomment %}
-    {% if p_current_from == 0 or now_epoch >= till_epoch %}
-      {% assign p_current_total = total %}
-      {% assign p_current_from = from_epoch %}
-      {% assign p_current_till = till_epoch %}
-    {% endif %}
   {% endif %}
 {% endfor %}
 {% if primary_data.size > 0 %}{% assign p_average_total = p_sum | divided_by: primary_data.size %}{% else %}{% assign p_average_total = 0 %}{% endif %}
@@ -127,13 +116,7 @@
 {% else %}
   {% assign p_trend = 'At today’s average' %}
 {% endif %}
-{% if p_current_found %}
-  {% assign p_current_prefix = 'Now' %}
-{% elsif now_epoch < p_current_from %}
-  {% assign p_current_prefix = 'Next' %}
-{% else %}
-  {% assign p_current_prefix = 'Latest' %}
-{% endif %}
+{% assign p_current_prefix = 'Now' %}
 {% assign p_current_from_local = p_current_from | plus: utc_offset %}
 {% assign p_current_till_local = p_current_till | plus: utc_offset %}
 {% assign p_lowest_from_local = p_lowest_from | plus: utc_offset %}
@@ -141,8 +124,6 @@
 
 {% assign s_sum = 0 %}
 {% assign s_current_total = 0 %}
-{% assign s_current_from = 0 %}
-{% assign s_current_found = false %}
 {% for item in secondary_data %}
   {% assign total = item.total %}
   {% assign from_epoch = item.from %}
@@ -150,23 +131,10 @@
   {% assign s_sum = s_sum | plus: total %}
   {% if now_epoch >= from_epoch and now_epoch < till_epoch %}
     {% assign s_current_total = total %}
-    {% assign s_current_from = from_epoch %}
-    {% assign s_current_found = true %}
-  {% elsif s_current_found == false and from_epoch < day_end and till_epoch > day_start %}
-    {% if s_current_from == 0 or now_epoch >= till_epoch %}
-      {% assign s_current_total = total %}
-      {% assign s_current_from = from_epoch %}
-    {% endif %}
   {% endif %}
 {% endfor %}
 {% if secondary_data.size > 0 %}{% assign s_average_total = s_sum | divided_by: secondary_data.size %}{% else %}{% assign s_average_total = 0 %}{% endif %}
-{% if s_current_found %}
-  {% assign s_current_prefix = 'Now' %}
-{% elsif now_epoch < s_current_from %}
-  {% assign s_current_prefix = 'Next' %}
-{% else %}
-  {% assign s_current_prefix = 'Latest' %}
-{% endif %}
+{% assign s_current_prefix = 'Now' %}
 
 {% template head_assets %}
   <script src="https://trmnl.com/js/highcharts/12.3.0/highcharts.js"></script>

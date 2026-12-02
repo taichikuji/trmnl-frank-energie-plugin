@@ -14,6 +14,7 @@ RSpec.describe "Frank Energie prices" do
   {
     "actual zero" => [[zero], "€0"],
     "negative price" => [[negative], "€-0.15"],
+    "gap in today’s prices" => [[schedule.call("02T17:00", "02T18:00", 1), schedule.call("02T19:00", "02T20:00", 2)], "Price data unavailable"],
     "stale day" => [[yesterday], "Price data unavailable"],
     "incomplete price" => [[malformed], "Price data unavailable"],
     "invalid interval" => [[reversed], "Price data unavailable"],

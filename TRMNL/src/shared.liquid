@@ -1,4 +1,4 @@
-{%- template valid_price_slots -%}
+{% template valid_price_slots %}
   {%- assign price_fields = 'marketPrice,marketPriceTax,sourcingMarkupPrice,energyTaxPrice' | split: ',' -%}
   {%- assign day_rows = '' -%}
   {%- assign has_current = false -%}
@@ -45,7 +45,7 @@
   {%- if has_current == false -%}{%- assign day_rows = '' -%}
   {%- elsif contiguous and feed_span <= 90000 -%}{%- assign day_rows = feed_rows -%}{%- endif -%}
   [{{- day_rows | remove_first: ',' -}}]
-{%- endtemplate -%}
+{% endtemplate %}
 
 {% assign resource_type = trmnl.plugin_settings.custom_fields_values.resource_type | default: 'electricity' %}
 {% assign market_prices = data.marketPrices %}

@@ -6,6 +6,7 @@
 ---
 description: Dutch electricity and gas prices
 strategy: polling
+framework_version: '3.4.7'
 no_screen_padding: 'no'
 dark_mode: 'no'
 static_data: ''

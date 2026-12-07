@@ -24,7 +24,7 @@ RSpec.describe "Frank Energie prices" do
       it "handles #{scenario} in #{view}" do
         data = {data: {marketPrices: {electricityPrices: prices, gasPrices: []}}}
         screen = trmnl.render(view: view, now: now, data: data, variables: {
-          trmnl: {user: {time_zone_iana: "Europe/Amsterdam", utc_offset: 3600}}
+          trmnl: {user: {time_zone_iana: "Etc/GMT-1", utc_offset: 3600}}
         })
         expect(screen).to have_text(expected)
         expect(screen).to have_no_text("€7")

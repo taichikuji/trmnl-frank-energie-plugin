@@ -40,7 +40,7 @@
       {%- assign day_rows = day_rows | append: row -%}
     {%- endif -%}
   {%- endfor -%}
-  {%- comment -%}The request is for one Dutch market day. Keep a continuous feed intact if it overlaps today: the Dutch day can be 23/25 hours or span local dates.{%- endcomment -%}
+  {%- comment -%}The request is for one market day. Keep a continuous feed intact if it overlaps today: a market day can be 23/25 hours or span local dates.{%- endcomment -%}
   {%- assign feed_span = previous_till | minus: first_from -%}
   {%- if has_current == false -%}{%- assign day_rows = '' -%}
   {%- elsif contiguous and feed_span <= 90000 -%}{%- assign day_rows = feed_rows -%}{%- endif -%}

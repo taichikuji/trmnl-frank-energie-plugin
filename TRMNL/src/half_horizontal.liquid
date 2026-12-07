@@ -5,7 +5,8 @@
   {% if primary_data.size > 0 %}
     <div class="w--full h--min-0 grow grid grid--cols-12 portrait:flex portrait:flex--col gap--small">
       <div class="col--span-5 grid grid--cols-2 gap--xsmall">
-        {% capture current_caption %}{{ p_current_prefix }} · {{ copy.vs_average | replace: '{n}', p_delta_percent }}{% endcapture %}
+        {% assign p_vs_average = copy.vs_average | replace: '{n}', p_delta_percent %}
+        {% capture current_caption %}{{ p_current_prefix }} · {{ p_vs_average }}{% endcapture %}
         {% render 'price_card', value: p_current_total, caption: current_caption, class: 'inverse', padding_class: 'p--1 lg:p--2' %}
         {% render 'price_card', value: p_average_total, caption: copy.daily_average, padding_class: 'p--1 lg:p--2' %}
         {% capture low_caption %}{{ copy.lowest }} · {{ p_lowest_from_local | date: '%H:%M' }}{% endcapture %}

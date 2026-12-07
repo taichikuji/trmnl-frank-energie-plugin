@@ -37,4 +37,30 @@ RSpec.describe "Frank Energie prices" do
       end
     end
   end
+
+  %w[electricity gas].each do |resource|
+    layout_names.each do |view|
+      it "shows Spanish copy and the same prices for #{resource} in #{view}" do
+        data = {data: {marketPrices: {electricityPrices: [negative], gasPrices: [zero]}}}
+        variables = {trmnl: {user: {time_zone_iana: "Etc/GMT-1", utc_offset: 3600},
+          plugin_settings: {custom_fields_values: {resource_type: resource, language: "es"}}}}
+        screen = trmnl.render(view: view, now: now, data: data, variables: variables)
+        expect(screen).to have_text(resource == "gas" ? "€0" : "€-0.15")
+        expect(screen).to have_text("Ahora")
+        expect(screen).to have_no_text("Daily average")
+        expect(screen).to have_no_text("Price data unavailable")
+
+        empty = trmnl.render(view: view, now: now, data: {}, variables: variables)
+        expect(empty).to have_text("Precios no disponibles")
+        expect(empty).to have_no_text("€0")
+      end
+    end
+  end
+
+  it "falls back to English for an unsupported language" do
+    screen = trmnl.render(view: "quadrant", now: now, data: {}, variables: {
+      trmnl: {plugin_settings: {custom_fields_values: {language: "fr"}}}
+    })
+    expect(screen).to have_text("Price data unavailable")
+  end
 end

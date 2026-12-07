@@ -13,6 +13,7 @@ Recorded demo prices, not current rates. [All layout previews](TRMNL/README.md#p
 ## Settings
 
 - **Resource to Display:** Electricity or Gas (defaults to Electricity).
+- **Language:** English (default) or Español. This changes the on-screen text, not the price feed.
 - No account or personal API key needed.
 
 Full, half horizontal, half vertical and quadrant layouts support TRMNL OG and TRMNL X, including portrait. Prices use €/kWh for electricity and €/m³ for gas. Data refreshes every 15 minutes.

@@ -29,6 +29,14 @@ custom_fields:
   - "electricity"
   - "gas"
   default: "electricity"
+- keyname: language
+  field_type: select
+  name: Language
+  description: Choose the language shown on the screen.
+  options:
+  - English: en
+  - Español: es
+  default: en
 - keyname: author_bio
   field_type: author_bio
   name: About This Plugin

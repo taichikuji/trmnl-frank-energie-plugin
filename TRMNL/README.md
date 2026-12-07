@@ -45,6 +45,8 @@ Choose Electricity or Gas, save, and Force Refresh. Public prices are polled dir
 
 The original plugin design, parsing logic and markup are also offered under [CC BY 4.0](../LICENSE), matching [TRMNL’s public plugin license](https://trmnl.com/plugin-license). Third-party content keeps its own terms. For support, [open a GitHub issue](https://github.com/taichikuji/trmnl-frank-energie-plugin/issues).
 
+Screen copy lives in the translation dictionary in `src/shared.liquid`. To add a language, extend the dictionary, then expose its code in the language selector in `src/settings.yml`. Keep English as the fallback.
+
 Data requests run in native polling. Chart IDs use TRMNL’s native `append_random` filter to prevent collisions when multiple instances share a mashup.
 
 Before submitting, save each setting in TRMNL, check all four views on OG and X (landscape and portrait), use a public demo preview, and review CHEF feedback. Repository checks and a successful upload do not replace these dashboard checks or human approval.

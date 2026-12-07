@@ -36,6 +36,8 @@ custom_fields:
   options:
   - English: en
   - Español: es
+  - Nederlands: nl
+  - Français: fr
   default: en
 - keyname: author_bio
   field_type: author_bio

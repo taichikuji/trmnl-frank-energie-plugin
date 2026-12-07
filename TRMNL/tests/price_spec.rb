@@ -57,9 +57,37 @@ RSpec.describe "Frank Energie prices" do
     end
   end
 
+  {
+    "nl" => ["Stroom", "Stroomprijs", "Nu", "Geen prijzen beschikbaar"],
+    "fr" => ["Électricité", "Prix de l’électricité", "Actuel", "Prix indisponibles"]
+  }.each do |language, (resource_label, heading, now_label, empty_label)|
+    layout_names.each do |view|
+      it "shows #{language} copy and keeps the negative price in #{view}" do
+        data = {data: {marketPrices: {electricityPrices: [negative], gasPrices: []}}}
+        variables = {trmnl: {user: {time_zone_iana: "Etc/GMT-1", utc_offset: 3600},
+          plugin_settings: {custom_fields_values: {language: language}}}}
+        screen = trmnl.render(view: view, now: now, data: data, variables: variables)
+        heading_text = if view == "quadrant"
+          resource_label
+        elsif language == "fr" && view == "half_vertical"
+          "Tarif élec."
+        else
+          heading
+        end
+        expect(screen).to have_text(heading_text)
+        expect(screen).to have_text(now_label)
+        expect(screen).to have_text("€-0.15")
+
+        empty = trmnl.render(view: view, now: now, data: {}, variables: variables)
+        expect(empty).to have_text(empty_label)
+        expect(empty).to have_no_text("€0")
+      end
+    end
+  end
+
   it "falls back to English for an unsupported language" do
     screen = trmnl.render(view: "quadrant", now: now, data: {}, variables: {
-      trmnl: {plugin_settings: {custom_fields_values: {language: "fr"}}}
+      trmnl: {plugin_settings: {custom_fields_values: {language: "de"}}}
     })
     expect(screen).to have_text("Price data unavailable")
   end

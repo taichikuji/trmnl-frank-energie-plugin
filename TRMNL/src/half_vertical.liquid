@@ -1,5 +1,8 @@
 {% render 'head_assets' %}
 <div class="layout layout--col h--full gap--small">
+  {% if resource_type != 'gas' and copy.compact_electricity_prices %}
+    {% assign heading = copy.compact_electricity_prices %}
+  {% endif %}
   {% render 'price_header', title: heading, title_class: 'portrait:title--small lg:portrait:title--base', unit: primary_unit, all_in: copy.all_in, timestamp: local_time %}
 
   {% if primary_data.size > 0 %}

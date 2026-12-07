@@ -47,21 +47,132 @@
   [{{- day_rows | remove_first: ',' -}}]
 {% endtemplate %}
 
+{% capture translations_json %}
+{
+  "en": {
+    "electricity": "Electricity",
+    "gas": "Gas",
+    "electricity_prices": "Electricity prices",
+    "gas_prices": "Gas prices",
+    "all_in": "All-in",
+    "now": "Now",
+    "secondary_now": "{resource} now",
+    "average": "Average",
+    "daily_average": "Daily average",
+    "avg": "avg",
+    "low": "Low",
+    "high": "High",
+    "lowest": "Lowest",
+    "highest": "Highest",
+    "below": "{n}% below average",
+    "above": "{n}% above average",
+    "at_average": "At today’s average",
+    "vs_average": "{n}% vs avg",
+    "unavailable": "Price data unavailable",
+    "missing_electricity": "No valid electricity price for the current time.",
+    "missing_gas": "No valid gas price for the current time."
+  },
+  "es": {
+    "electricity": "Luz",
+    "gas": "Gas",
+    "electricity_prices": "Precio de la luz",
+    "gas_prices": "Precio del gas",
+    "all_in": "Precio final",
+    "now": "Ahora",
+    "secondary_now": "{resource} · ahora",
+    "average": "Media",
+    "daily_average": "Media del día",
+    "avg": "media",
+    "low": "Mín.",
+    "high": "Máx.",
+    "lowest": "Mínimo",
+    "highest": "Máximo",
+    "below": "{n} % por debajo de la media",
+    "above": "{n} % por encima de la media",
+    "at_average": "En la media del día",
+    "vs_average": "{n} % vs. media",
+    "unavailable": "Precios no disponibles",
+    "missing_electricity": "No hay un precio de la luz para esta hora.",
+    "missing_gas": "No hay un precio del gas para esta hora.",
+    "days": "dom lun mar mié jue vie sáb",
+    "months": "ene feb mar abr may jun jul ago sept oct nov dic"
+  },
+  "nl": {
+    "electricity": "Stroom",
+    "gas": "Gas",
+    "electricity_prices": "Stroomprijs",
+    "gas_prices": "Gasprijs",
+    "all_in": "All-in",
+    "now": "Nu",
+    "secondary_now": "{resource} · nu",
+    "average": "Gemiddeld",
+    "daily_average": "Daggemiddelde",
+    "avg": "gem.",
+    "low": "Min.",
+    "high": "Max.",
+    "lowest": "Laagste",
+    "highest": "Hoogste",
+    "below": "{n}% onder het gemiddelde",
+    "above": "{n}% boven het gemiddelde",
+    "at_average": "Op daggemiddelde",
+    "vs_average": "{n}% t.o.v. gem.",
+    "unavailable": "Geen prijzen beschikbaar",
+    "missing_electricity": "Geen stroomprijs voor dit uur.",
+    "missing_gas": "Geen gasprijs voor dit uur.",
+    "days": "zo ma di wo do vr za",
+    "months": "jan feb mrt apr mei jun jul aug sep okt nov dec"
+  },
+  "fr": {
+    "electricity": "Électricité",
+    "gas": "Gaz",
+    "electricity_prices": "Prix de l’électricité",
+    "compact_electricity_prices": "Tarif élec.",
+    "gas_prices": "Prix du gaz",
+    "all_in": "Tout compris",
+    "now": "Actuel",
+    "secondary_now": "{resource} · tarif actuel",
+    "average": "Moyenne",
+    "daily_average": "Moyenne du jour",
+    "avg": "moy.",
+    "low": "Min.",
+    "high": "Max.",
+    "lowest": "Minimum",
+    "highest": "Maximum",
+    "below": "{n} % sous la moyenne",
+    "above": "{n} % au-dessus de la moyenne",
+    "at_average": "À la moyenne du jour",
+    "vs_average": "{n} % vs moy.",
+    "unavailable": "Prix indisponibles",
+    "missing_electricity": "Pas de prix de l’électricité pour cette heure.",
+    "missing_gas": "Pas de prix du gaz pour cette heure.",
+    "days": "dim. lun. mar. mer. jeu. ven. sam.",
+    "months": "janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc."
+  }
+}
+{% endcapture %}
+{% assign translations = translations_json | parse_json %}
+{% assign language = trmnl.plugin_settings.custom_fields_values.language | default: 'en' | downcase %}
+{% assign copy = translations[language] | default: translations.en %}
+
 {% assign resource_type = trmnl.plugin_settings.custom_fields_values.resource_type | default: 'electricity' %}
 {% assign market_prices = data.marketPrices %}
 {% if resource_type == 'gas' %}
   {% assign primary_data = market_prices.gasPrices %}
-  {% assign primary_label = 'Gas' %}
+  {% assign primary_label = copy.gas %}
   {% assign primary_unit = '€/m³' %}
+  {% assign heading = copy.gas_prices %}
+  {% assign no_current_price = copy.missing_gas %}
   {% assign secondary_data = market_prices.electricityPrices %}
-  {% assign secondary_label = 'Electricity' %}
+  {% assign secondary_label = copy.electricity %}
   {% assign secondary_unit = '€/kWh' %}
 {% else %}
   {% assign primary_data = market_prices.electricityPrices %}
-  {% assign primary_label = 'Electricity' %}
+  {% assign primary_label = copy.electricity %}
   {% assign primary_unit = '€/kWh' %}
+  {% assign heading = copy.electricity_prices %}
+  {% assign no_current_price = copy.missing_electricity %}
   {% assign secondary_data = market_prices.gasPrices %}
-  {% assign secondary_label = 'Gas' %}
+  {% assign secondary_label = copy.gas %}
   {% assign secondary_unit = '€/m³' %}
 {% endif %}
 
@@ -71,6 +182,14 @@
 {% assign local_now_epoch = now_epoch | plus: utc_offset %}
 {% assign local_time = local_now_epoch | date: '%H:%M' %}
 {% assign local_day = local_now_epoch | date: '%a %d %b' %}
+{% if copy.days and copy.months %}
+  {% assign weekdays = copy.days | split: ' ' %}
+  {% assign months = copy.months | split: ' ' %}
+  {% assign weekday_index = local_now_epoch | date: '%w' | plus: 0 %}
+  {% assign month_index = local_now_epoch | date: '%m' | minus: 1 %}
+  {% assign month_day = local_now_epoch | date: '%d' | plus: 0 %}
+  {% capture local_day %}{{ weekdays[weekday_index] }} {{ month_day }} {{ months[month_index] }}{% endcapture %}
+{% endif %}
 {% assign day_start = local_now_epoch | divided_by: 86400 | floor | times: 86400 | minus: utc_offset %}
 {% assign day_end = day_start | plus: 86400 %}
 {% capture primary_slots %}{% render 'valid_price_slots', slots: primary_data, day_start: day_start, day_end: day_end, now_epoch: now_epoch %}{% endcapture %}
@@ -110,13 +229,13 @@
 {% if p_average_abs != 0 %}{% assign p_delta_percent = p_delta | times: 100 | divided_by: p_average_abs | round %}{% else %}{% assign p_delta_percent = 0 %}{% endif %}
 {% assign p_delta_abs = p_delta_percent | abs %}
 {% if p_delta_percent < 0 %}
-  {% assign p_trend = '↓ ' | append: p_delta_abs | append: '% below average' %}
+  {% assign p_trend = copy.below | replace: '{n}', p_delta_abs | prepend: '↓ ' %}
 {% elsif p_delta_percent > 0 %}
-  {% assign p_trend = '↑ ' | append: p_delta_abs | append: '% above average' %}
+  {% assign p_trend = copy.above | replace: '{n}', p_delta_abs | prepend: '↑ ' %}
 {% else %}
-  {% assign p_trend = 'At today’s average' %}
+  {% assign p_trend = copy.at_average %}
 {% endif %}
-{% assign p_current_prefix = 'Now' %}
+{% assign p_current_prefix = copy.now %}
 {% assign p_current_from_local = p_current_from | plus: utc_offset %}
 {% assign p_current_till_local = p_current_till | plus: utc_offset %}
 {% assign p_lowest_from_local = p_lowest_from | plus: utc_offset %}
@@ -134,7 +253,7 @@
   {% endif %}
 {% endfor %}
 {% if secondary_data.size > 0 %}{% assign s_average_total = s_sum | divided_by: secondary_data.size %}{% else %}{% assign s_average_total = 0 %}{% endif %}
-{% assign s_current_prefix = 'Now' %}
+{% assign secondary_now = copy.secondary_now | replace: '{resource}', secondary_label %}
 
 {% template head_assets %}
   <script src="https://trmnl.com/js/highcharts/12.3.0/highcharts.js"></script>
@@ -151,7 +270,7 @@
     <img class="image image--adaptive w--5 h--5 lg:w--6 lg:h--6 shrink-0" src="data:image/svg+xml;base64,{{ svg_logo | base64_encode }}" alt="Frank Energie">
     <div class="grow flex flex--row flex--left flex--center-y flex--wrap gap--xsmall">
       <span class="title lg:title--large {{ title_class }}">{{ title }}</span>
-      <span class="label label--small lg:label--base">All-in · {{ unit }}</span>
+      <span class="label label--small lg:label--base">{{ all_in }} · {{ unit }}</span>
     </div>
     <span class="label label--small lg:label--base shrink-0">{{ timestamp }}</span>
   </header>
@@ -209,7 +328,7 @@
               series: { animation: false, enableMouseTracking: false },
               column: { borderWidth: px(1), borderColor: ink, pointPadding: 0.04, groupPadding: 0.03 }
             },
-            series: [{ data: points, name: "{{ primary_label }}", showInLegend: false }],
+            series: [{ data: points, name: {{ primary_label | json }}, showInLegend: false }],
             xAxis: {
               type: "datetime",
               tickPixelInterval: px(100),
